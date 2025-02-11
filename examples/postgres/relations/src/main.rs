@@ -1,4 +1,6 @@
+use diesel::dsl::array;
 use diesel::prelude::*;
+use diesel::sql_query;
 use dotenvy::dotenv;
 use std::env;
 use std::error::Error;
@@ -160,6 +162,33 @@ fn m_to_n_relations(conn: &mut PgConnection) -> DbResult<()> {
     Ok(())
 }
 
+fn lateral_join(conn: &mut PgConnection) -> DbResult<()> {
+    let res: Vec<_> = sql_query(
+        "SELECT
+            books.*,
+            array_agg(p) as pages
+        FROM
+            books
+            CROSS JOIN LATERAL (
+                SELECT
+                    *
+                FROM
+                    pages
+                WHERE
+                    books.id = pages.book_id
+                GROUP BY
+                    pages.id) p
+        GROUP BY
+            books.id;",
+    )
+    .select((books::all_columns, array(pages::all_columns)))
+    .get_results(conn)?;
+
+    println!("All books with pages: {res}");
+
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let conn = &mut establish_connection();
     setup_data(conn)?;
@@ -167,6 +196,7 @@ fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     one_to_n_relations(conn)?;
     joins(conn)?;
     m_to_n_relations(conn)?;
+    lateral_join(conn)?;
     Ok(())
 }
 
