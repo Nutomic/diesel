@@ -22,6 +22,7 @@ diesel::table! {
     comments (id) {
         id -> Int4,
         post_id -> Int4,
+        post_id_2 -> Int4,
     }
 }
 
